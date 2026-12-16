@@ -2,6 +2,9 @@
 
 from collections.abc import Sequence
 from functools import lru_cache
+import hashlib
+import io
+import json
 import math
 from pathlib import Path
 from typing import Any
@@ -9,7 +12,7 @@ from typing import Any
 import joblib
 
 
-MODEL_PATH = Path(__file__).resolve().parent.parent / "model.joblib"
+MODEL_PATH = Path(__file__).with_name("model.joblib")
 SPECIES_BY_LABEL = {
     0: "Setosa",
     1: "Versicolor",
@@ -17,14 +20,16 @@ SPECIES_BY_LABEL = {
 }
 
 
+def read_metadata():
+    return json.loads(MODEL_PATH.with_name("model_meta.json").read_text())
+
+
 @lru_cache(maxsize=1)
-def _load_model() -> Any:
-    """Load the trained model once, regardless of the launch directory."""
-    if not MODEL_PATH.is_file():
-        raise FileNotFoundError(
-            f"Trained model not found at {MODEL_PATH}. Run `python train_model.py` first."
-        )
-    return joblib.load(MODEL_PATH)
+def _load_model(digest: str) -> Any:
+    data = MODEL_PATH.read_bytes()
+    if hashlib.sha256(data).hexdigest() != digest:
+        raise ValueError("Model and metadata do not match. Reload after training finishes.")
+    return joblib.load(io.BytesIO(data))
 
 
 def _validate_features(features: Sequence[float]) -> list[float]:
@@ -57,14 +62,14 @@ def _validate_features(features: Sequence[float]) -> list[float]:
     return validated
 
 
-def predict(features: Sequence[float]) -> str:
+def predict(features: Sequence[float], *, digest: str | None = None) -> str:
     """Predict and return the species for one flower.
 
     Measurements must be supplied in this order: sepal length, sepal width,
     petal length, and petal width, all in centimeters.
     """
     values = _validate_features(features)
-    predicted_label = int(_load_model().predict([values])[0])
+    predicted_label = int(_load_model(digest or read_metadata()["sha256"]).predict([values])[0])
 
     try:
         return SPECIES_BY_LABEL[predicted_label]

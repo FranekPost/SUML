@@ -5,7 +5,7 @@ import streamlit as st
 # Streamlit executes this file with the app directory on ``sys.path``. Importing
 # the sibling module directly avoids the script name (app.py) shadowing the app
 # package during ``streamlit run app/app.py``.
-from predict import predict
+from predict import predict, read_metadata
 
 
 st.set_page_config(
@@ -33,6 +33,12 @@ st.write(
     "Enter an Iris flower's four measurements. The trained classifier will "
     "identify it as **Setosa**, **Versicolor**, or **Virginica**."
 )
+
+try:
+    meta = read_metadata()
+except (OSError, ValueError):
+    st.error("Model metadata unavailable. Run python train_model.py first.")
+    st.stop()
 
 with st.form("iris_measurements"):
     st.subheader("Flower measurements")
@@ -81,14 +87,17 @@ with st.form("iris_measurements"):
 if submitted:
     measurements = [sepal_length, sepal_width, petal_length, petal_width]
     try:
-        species = predict(measurements)
+        species = predict(measurements, digest=meta["sha256"])
     except (FileNotFoundError, ValueError) as error:
         st.error(f"Prediction unavailable: {error}")
     else:
         st.success(f"Predicted species: **{species}**")
 
-st.info(
-    "The feature order matters: sepal length, sepal width, petal length, "
-    "then petal width. The saved model is loaded for prediction; it is not "
-    "retrained by this app."
-)
+st.divider()
+st.subheader(meta["best_model"])
+st.caption(f"Project {meta['version']}  ·  IrisModel v{meta['registry_version']}")
+accuracy, f1 = st.columns(2)
+accuracy.metric("Validation accuracy", f"{meta['metrics']['accuracy']:.2%}")
+f1.metric("Macro F1", f"{meta['metrics']['f1_macro']:.4f}")
+st.markdown(f"MLflow run `{meta['mlflow_run_id']}`")
+st.link_button("Open MLflow", "http://localhost:5000")

@@ -1,68 +1,55 @@
-# Interactive Iris Prediction App
+# SUML Delivery 5 · Iris model comparison
 
-A small Streamlit application that loads a trained logistic-regression model and
-predicts an Iris flower's species from four measurements.
+On macOS with uv installed, double-click **demo.command** or run
+`./demo.command` from Terminal. Keep the terminal open during the demo.
+It starts local services and reuses the saved experiment on this Mac.
+A fresh checkout needs a training run to populate its own MLflow store.
 
-## Project structure
+## Run manually
 
-```text
-.
-├── train_model.py
-├── model.joblib
-├── app/
-│   ├── app.py
-│   └── predict.py
-└── tests/
-```
-
-## Setup
-
-The project targets Python 3.11. With [`uv`](https://docs.astral.sh/uv/):
+From the repository root, set up Python 3.11 and start MLflow.
 
 ```bash
 uv venv --python 3.11
 source .venv/bin/activate
 uv pip install -r requirements-dev.txt
+mlflow server --host localhost --backend-store-uri sqlite:///mlflow.db --port 5000 --workers 1
 ```
 
-To install only the packages needed to run the app, use `requirements.txt`
-instead.
-
-## Train the model
-
-The generated model is already included. Recreate it at any time with:
+In a second terminal at the same root, run the comparison and start the app.
 
 ```bash
+source .venv/bin/activate
 python train_model.py
+streamlit run app/app.py --server.address 127.0.0.1
 ```
 
-The script trains a logistic-regression classifier from scikit-learn's Iris
-dataset, evaluates it, and saves `model.joblib` beside the script.
+Each training invocation creates four runs and registers one new version.
+The SQLite database and mlartifacts directory are local. Keep both together.
+The Docker image uses only the runtime dependencies and the saved app files.
+Run `python -m pytest -q` to test predictions, the UI and two training
+cycles in a separate temporary database.
 
-## Run the app
+## Class demo
 
-From the project root:
-
-```bash
-streamlit run app/app.py
-```
-
-Open the local URL printed by Streamlit, normally
-<http://localhost:8501>. Enter the four measurements in centimeters and choose
-**Predict species**.
-
-The model expects values in this exact order:
-
-1. Sepal length
-2. Sepal width
-3. Petal length
-4. Petal width
-
-## Run the tests
-
-```bash
-pytest
-```
-
-The tests cover model generation, input validation, all three reference species,
-working-directory-independent model loading, and the Streamlit interaction.
+1. Open [MLflow](http://localhost:5000) and select **iris-model-zoo**.
+   An experiment groups related trials. A run records one fitted candidate.
+   All four runs from one invocation share a batch tag.
+2. Compare SVM and Random Forest. Inspect the parameters, validation metrics,
+   classification report, confusion matrix and joblib file in each run.
+   The MLflow model appears under model outputs.
+3. Show the selection in train_model.py. We stratify 150 flowers into 120
+   training and 30 validation examples with seed 42. Each species contributes
+   equally to macro F1. The largest unrounded score wins, with ties going to
+   the first declared model. These are validation scores used for selection.
+4. Scaling stays inside the fitted pipelines. SVM uses five-fold calibration
+   on training data for probabilities. All four models use macro one-vs-rest
+   ROC-AUC. A registered **IrisModel** version points to the chosen model.
+   MLflow increments that number independently of the project tag v1.0.0.
+5. Match the registry run ID to app/model_meta.json. The app checks the
+   SHA-256 digest of app/model.joblib so the displayed metrics describe the
+   model serving predictions. A new digest invalidates the cached model.
+6. In [Streamlit](http://127.0.0.1:8501), click **Predict species** with the
+   default inputs for Setosa. Try sepal length 6.9, sepal width 3.1, petal
+   length 5.4 and petal width 2.1 cm for Virginica. Show the run ID,
+   validation results and MLflow link below the form.

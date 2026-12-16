@@ -1,0 +1,15 @@
+{
+  "best_model": "SVM",
+  "metrics": {
+    "accuracy": 0.9666666666666667,
+    "precision_macro": 0.9696969696969697,
+    "recall_macro": 0.9666666666666667,
+    "f1_macro": 0.9665831244778612,
+    "roc_auc": 0.9966666666666667
+  },
+  "version": "v1.0.0",
+  "mlflow_run_id": "47a79f057462405e918d6bd71913455a",
+  "model_uri": "models:/m-4d13ec4950a646e2a4f1f9ca68f23654",
+  "registry_version": "1",
+  "sha256": "8bfb1c9b695ae823b34fb5509289a19d5a11e56083ccd35137bf658f5622b815"
+}
